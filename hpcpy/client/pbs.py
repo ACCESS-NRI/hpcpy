@@ -15,6 +15,7 @@ from hpcpy.constants.pbs import (
     DIRECTIVES,
     STATUSES,
 )
+from hpcpy.exceptions import JobNotFoundException, ShellException
 
 
 class PBSClient(BaseClient):
@@ -48,13 +49,26 @@ class PBSClient(BaseClient):
         job_id : str
             Job ID.
 
+        Raises
+        ------
+        hpcpy.exceptions.JobNotFoundException :
+            When the scheduler reports no record of `job_id` (unknown/invalid ID,
+            or a completed job that has aged out of history retention).
+        hpcpy.exceptions.ShellException :
+            When the underlying shell call fails for any other reason.
+
         Returns
         -------
         str
             Generic status code.
         """
         # Get the raw response
-        raw = super().status(job_id=job_id)
+        try:
+            raw = super().status(job_id=job_id)
+        except ShellException as e:
+            if "unknown job id" in e.stderr.lower():
+                raise JobNotFoundException(job_id) from e
+            raise
 
         # Parse the status as per this implementation
         generic_status, native_full = self._parse_status(raw, job_id)

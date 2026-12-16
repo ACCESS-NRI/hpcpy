@@ -9,7 +9,7 @@ DELAY_DIRECTIVE_FMT = "%Y%m%d%H%M.%S"
 # Commands
 COMMANDS = {
     "submit": "qsub{directives} {job_script}",
-    "status": "qstat -f -F json {job_id}",
+    "status": "qstat -x -f -F json {job_id}",
     "delete": "qdel {job_id}",
     "hold": "qhold {job_id}",
     "release": "qrls {job_id}",
