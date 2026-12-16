@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import pytest
 
 import hpcpy.constants as hc
+import hpcpy.exceptions as hx
 import hpcpy.utilities as hu
 from hpcpy import PBSClient
 from hpcpy.job import Job
@@ -214,7 +215,7 @@ def test_submit(fp, client, status_json, job_id):
     fp.register(f"qsub {job_script}".split(), stdout=job_id)
 
     # Register the qstat command
-    fp.register(f"qstat -f -F json {job_id}".split(), stdout=status_json)
+    fp.register(f"qstat -x -f -F json {job_id}".split(), stdout=status_json)
 
     # Submit the job, should return a job object
     job = client.submit(job_script)
@@ -230,18 +231,46 @@ def test_status(fp, client, status_json, job_id):
     """Test if the status command is executed as expected."""
 
     # Register the qstat command
-    fp.register(f"qstat -f -F json {job_id}".split(), stdout=status_json)
+    fp.register(f"qstat -x -f -F json {job_id}".split(), stdout=status_json)
 
     # Get the generic status of the job
     status = client.status(job_id)[0]
     assert status == hc.STATUS_QUEUED
 
 
+def test_status_job_not_found(fp, client, job_id):
+    """Test that an unknown job ID raises JobNotFoundException."""
+
+    # Register the qstat command to fail as PBS does for an unknown/expired job
+    fp.register(
+        f"qstat -x -f -F json {job_id}".split(),
+        returncode=153,
+        stderr=f"qstat: Unknown Job Id {job_id}\n",
+    )
+
+    with pytest.raises(hx.JobNotFoundException):
+        client.status(job_id)
+
+
+def test_status_other_shell_exception(fp, client, job_id):
+    """Test that an unrelated shell failure still raises ShellException."""
+
+    # Register the qstat command to fail for an unrelated reason
+    fp.register(
+        f"qstat -x -f -F json {job_id}".split(),
+        returncode=1,
+        stderr="qstat: Permission denied\n",
+    )
+
+    with pytest.raises(hx.ShellException):
+        client.status(job_id)
+
+
 def test_hold_release(fp, client, status_json, job_id):
     """Test client.hold()"""
 
     # Register the qstat command
-    fp.register(f"qstat -f -F json {job_id}".split(), stdout=status_json)
+    fp.register(f"qstat -x -f -F json {job_id}".split(), stdout=status_json)
 
     job = Job(job_id, client)
     assert job.status != hc.STATUS_HELD
@@ -251,7 +280,7 @@ def test_hold_release(fp, client, status_json, job_id):
 
     # Register the qstat command with an updated status
     fp.register(
-        f"qstat -f -F json {job_id}".split(),
+        f"qstat -x -f -F json {job_id}".split(),
         stdout=_change_status(status_json, job_id, "H"),
     )
 
@@ -261,7 +290,7 @@ def test_hold_release(fp, client, status_json, job_id):
 
     # Register the qstat command with an updated status
     fp.register(
-        f"qstat -f -F json {job_id}".split(),
+        f"qstat -x -f -F json {job_id}".split(),
         stdout=_change_status(status_json, job_id, "Q"),
     )
 

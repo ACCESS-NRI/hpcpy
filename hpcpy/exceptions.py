@@ -12,6 +12,23 @@ class NoClientException(Exception):
         )
 
 
+class JobNotFoundException(Exception):
+    """Exception class raised when the scheduler reports no record of the requested job.
+
+    This covers both an unknown/invalid job ID, and a job that has completed and
+    subsequently aged out of the scheduler's history retention window.
+
+    Parameters
+    ----------
+    job_id : str
+        Job ID that could not be found.
+    """
+
+    def __init__(self, job_id):
+        self.job_id = job_id
+        super().__init__(f"No job found with ID '{job_id}'.")
+
+
 class ShellException(Exception):
     """Exception class to improve readability of the subprocess.CalledProcessError.
 
